@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sambhram Spatial Lab OS v2.4 — VR UI Prototipi</title>
+  <style>
+    :root {
+      --bg-deep: #030712;
+      --glass: rgba(15, 23, 42, 0.58);
+      --glass-strong: rgba(10, 16, 32, 0.82);
+      --edge: rgba(255, 255, 255, 0.16);
+      --cyan: #22d3ee;
+      --violet: #a855f7;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Inter, system-ui, sans-serif; user-select: none; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    /* 3D VR Muhit Foni (Horizon Grid + Ambient Glow) */
+    .environment {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(34, 211, 238, 0.16), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(168, 85, 247, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(52, 211, 153, 0.12), transparent 40%);
+      z-index: 0;
+    }
+
+    .floor-grid {
+      position: fixed;
+      left: -50%;
+      right: -50%;
+      bottom: -35%;
+      height: 75%;
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.14) 1px, transparent 1px);
+      background-size: 64px 64px;
+      transform: perspective(650px) rotateX(74deg);
+      mask-image: radial-gradient(ellipse at center, black 25%, transparent 72%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Yuqori Status Bar (HUD Telemetry) */
+    header {
+      position: relative;
+      z-index: 20;
+      margin: 14px auto 0;
+      padding: 10px 22px;
+      width: min(1160px, 94vw);
+      border-radius: 999px;
+      background: var(--glass-strong);
+      border: 1px solid var(--edge);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.3px; }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+
+    .hud-pills { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+    .pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    /* 3D Sahna va Egri Fazoviy Panellar */
+    .stage {
+      position: relative;
+      z-index: 10;
+      perspective: 1300px;
+      display: grid;
+      place-items: center;
+      cursor: grab;
+    }
+    .stage:active { cursor: grabbing; }
+
+    .vr-rig {
+      transform-style: preserve-3d;
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .spatial-panel {
+      position: relative;
+      border-radius: 26px;
+      padding: 22px;
+      background: linear-gradient(155deg, rgba(30, 41, 59, 0.72), rgba(10, 15, 30, 0.65));
+      border: 1px solid var(--edge);
+      box-shadow:
+        0 28px 60px rgba(0, 0, 0, 0.65),
+        inset 0 1px 1px rgba(255, 255, 255, 0.25),
+        0 0 40px rgba(34, 211, 238, 0.08);
+      backdrop-filter: blur(22px);
+      transform-style: preserve-3d;
+    }
+
+    .panel-left {
+      width: 300px;
+      transform: rotateY(22deg) translateZ(-25px);
+    }
+
+    .panel-center {
+      width: 440px;
+      transform: translateZ(48px);
+      border-color: rgba(34, 211, 238, 0.45);
+      box-shadow:
+        0 34px 80px rgba(0, 0, 0, 0.75),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35),
+        0 0 55px rgba(168, 85, 247, 0.18);
+    }
+
+    .panel-right {
+      width: 300px;
+      transform: rotateY(-22deg) translateZ(-25px);
+    }
+
+    .panel-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    h2 { margin: 0 0 14px; font-size: 19px; font-weight: 700; color: #fff; }
+
+    /* Interaktiv VR Tugmalar va Modullar */
+    .vr-btn {
+      position: relative;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .vr-btn:hover {
+      transform: translateZ(14px) scale(1.02);
+      background: rgba(34, 211, 238, 0.12);
+      border-color: rgba(34, 211, 238, 0.65);
+      box-shadow: 0 10px 25px rgba(34, 211, 238, 0.2);
+    }
+
+    .vr-btn.active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(168, 85, 247, 0.22));
+      border-color: var(--cyan);
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.28);
+    }
+
+    .btn-meta { display: flex; flex-direction: column; gap: 2px; }
+    .btn-meta strong { font-size: 14px; color: #fff; }
+    .btn-meta span { font-size: 11px; color: var(--muted); }
+
+    /* Markaziy 3D Gologramma Vizualizator */
+    .holo-viewport {
+      height: 145px;
+      border-radius: 18px;
+      margin-bottom: 14px;
+      background: radial-gradient(circle at center, rgba(34, 211, 238, 0.18), rgba(2, 6, 23, 0.85));
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .holo-ring {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 2px dashed var(--cyan);
+      display: grid;
+      place-items: center;
+      animation: spin 10s linear infinite;
+      box-shadow: 0 0 30px rgba(34, 211, 238, 0.35);
+    }
+
+    .holo-core {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      animation: spinReverse 6s linear infinite;
+      box-shadow: 0 0 25px var(--violet);
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spinReverse { to { transform: rotate(-360deg); } }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat-box {
+      padding: 10px;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .stat-box small { display: block; font-size: 11px; color: var(--muted); }
+    .stat-box strong { font-size: 15px; color: var(--cyan); }
+
+    /* O'ng Panel Konsol Logi */
+    .console-feed {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: var(--emerald);
+      min-height: 76px;
+      line-height: 1.45;
+    }
+
+    /* Pastki Spatial Dock (VisionOS uslubida) */
+    footer {
+      position: relative;
+      z-index: 20;
+      margin: 0 auto 16px;
+      padding: 10px 20px;
+      width: min(1040px, 94vw);
+      border-radius: 22px;
+      background: var(--glass-strong);
+      border: 1px solid var(--edge);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .slider-group { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .slider-group label { display: flex; align-items: center; gap: 8px; }
+    input[type="range"] { accent-color: var(--cyan); cursor: pointer; }
+
+    .dock-actions { display: flex; gap: 8px; }
+    .dock-btn {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .dock-btn:hover { background: rgba(34, 211, 238, 0.22); border-color: var(--cyan); }
+    .dock-btn.primary {
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      color: #030712;
+      border: none;
+    }
+
+    /* VR Gaze Reticle (Nigoh kursor halqasi) */
+    .gaze-cursor {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(34, 211, 238, 0.85);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 100;
+      transition: width 0.15s, height 0.15s, border-color 0.15s;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.5);
+    }
+    .gaze-cursor::after {
+      content: '';
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .gaze-cursor.hovering {
+      width: 40px;
+      height: 40px;
+      border-color: var(--violet);
+      box-shadow: 0 0 24px var(--violet);
+    }
+  </style>
+</head>
+<body>
+  <div class="environment"></div>
+  <div class="floor-grid"></div>
+
+  <header>
+    <div class="brand">
+      <span class="pulse-dot"></span>
+      <span>SAMBHRAM SPATIAL OS</span>
+    </div>
+    <div class="hud-pills">
+      <span class="pill" id="distPill">Chuqurlik: 2.0m (Optimal)</span>
+      <span class="pill" id="anglePill">Burchak: 0°</span>
+      <span class="pill" style="color: var(--emerald);">90 FPS • Stereo XR</span>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="vr-rig" id="rig">
+      <!-- Chap Fazoviy Panel -->
+      <section class="spatial-panel panel-left">
+        <div class="panel-tag"><span>01 / Modullar</span><span>XR-Menu</span></div>
+        <h2>Laboratoriya</h2>
+
+        <div class="vr-btn active"
+             data-title="Biometrik Xavfsizlik Auditi"
+             data-desc="Mobil ilovalarda FaceID va barmoq izi tokenlari oqimini 3D fazoviy tugunlar ko‘rinishida tahlil qilish."
+             data-risk="Past (12%)"
+             data-latency="4.2 ms"
+             data-nodes="128 tugun">
+          <div class="btn-meta">
+            <strong>Biometrik Audit</strong>
+            <span>Auth & Keystore tahlili</span>
+          </div>
+          <span>→</span>
+        </div>
+
+        <div class="vr-btn"
+             data-title="5NF Ma'lumotlar Bazasi Sxemasi"
+             data-desc="Beshinchi normal shakl (5NF) dekompozitsiya bog‘lanishlarini hajmli graf ko‘rinishida tekshirish."
+             data-risk="Barqaror"
+             data-latency="2.8 ms"
+             data-nodes="64 jadval">
+          <div class="btn-meta">
+            <strong>5NF Sxema Simulyatori</strong>
+            <span>Relatsion topologiya</span>
+          </div>
+          <span>→</span>
+        </div>
+
+        <div class="vr-btn"
+             data-title="Cyber Forensic (CFIS) 3D"
+             data-desc="Tarmoq paketlari va raqamli dalillar zanjirini real vaqtda rekonstruksiya qilish muhiti."
+             data-risk="O‘rta (38%)"
+             data-latency="6.1 ms"
+             data-nodes="512 paket">
+          <div class="btn-meta">
+            <strong>CFIS Forensika</strong>
+            <span>Raqamli izlar xaritasi</span>
+          </div>
+          <span>→</span>
+        </div>
+      </section>
+
+      <!-- Markaziy Asosiy Oyna -->
+      <section class="spatial-panel panel-center">
+        <div class="panel-tag"><span>02 / Faol Fazoviy Oyna</span><span>Focus Zone</span></div>
+        <h2 id="modTitle">Biometrik Xavfsizlik Auditi</h2>
+
+        <div class="holo-viewport">
+          <div class="holo-ring">
+            <div class="holo-core"></div>
+          </div>
+        </div>
+
+        <p id="modDesc" style="margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.55;">
+          Mobil ilovalarda FaceID va barmoq izi tokenlari oqimini 3D fazoviy tugunlar ko‘rinishida tahlil qilish.
+        </p>
+
+        <div class="telemetry-grid">
+          <div class="stat-box"><small>Xavf holati</small><strong id="statRisk">Past (12%)</strong></div>
+          <div class="stat-box"><small>Kechikish</small><strong id="statLat">4.2 ms</strong></div>
+          <div class="stat-box"><small>Faol obyektlar</small><strong id="statNodes">128 tugun</strong></div>
+        </div>
+      </section>
+
+      <!-- O'ng Harakatlar Paneli -->
+      <section class="spatial-panel panel-right">
+        <div class="panel-tag"><span>03 / Boshqaruv</span><span>Hand / Ray</span></div>
+        <h2>Tezkor Buyruqlar</h2>
+
+        <div class="vr-btn" onclick="triggerCmd('3D Skanerlash boshlandi... Paketlar tekshirilmoqda.')">
+          <div class="btn-meta"><strong>Skanerni ishga tushirish</strong><span>Real-time diagnostika</span></div>
+          <span>▶</span>
+        </div>
+
+        <div class="vr-btn" onclick="triggerCmd('Ergonomik kalibrlash yakunlandi (IPD: 63mm).')">
+          <div class="btn-meta"><strong>Ko‘z masofasini moslash</strong><span>Auto-IPD kalibrlash</span></div>
+          <span>◎</span>
+        </div>
+
+        <div class="vr-btn" onclick="triggerCmd('JSON va PDF hisobot eksportga tayyorlandi.')">
+          <div class="btn-meta"><strong>Hisobotni eksport qilish</strong><span>CFIS formatida saqlash</span></div>
+          <span>↓</span>
+        </div>
+
+        <div class="console-feed" id="consoleFeed">
+          > Tizim tayyor.<br>> Panellarni sichqoncha bilan 3D burib ko‘ring.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="slider-group">
+      <label>Masofa: <input type="range" id="distRange" min="1.2" max="3.4" step="0.1" value="2.0" /></label>
+      <label>Gorizontal burchak: <input type="range" id="yawRange" min="-35" max="35" step="1" value="0" /></label>
+      <label>Vertikal nishab: <input type="range" id="pitchRange" min="-15" max="15" step="1" value="0" /></label>
+    </div>
+    <div class="dock-actions">
+      <button class="dock-btn" onclick="toggleGrid()">Pol to‘ri</button>
+      <button class="dock-btn primary" onclick="resetView()">Markazga qaytarish</button>
+    </div>
+  </footer>
+
+  <div class="gaze-cursor" id="gazeCursor"></div>
+
+  <script>
+    const rig = document.getElementById('rig');
+    const stage = document.getElementById('stage');
+    const gazeCursor = document.getElementById('gazeCursor');
+    const distRange = document.getElementById('distRange');
+    const yawRange = document.getElementById('yawRange');
+    const pitchRange = document.getElementById('pitchRange');
+    const distPill = document.getElementById('distPill');
+    const anglePill = document.getElementById('anglePill');
+    const floorGrid = document.querySelector('.floor-grid');
+
+    let dragging = false, startX = 0, startY = 0;
+
+    // Yumshoq VR interfeys ovoz effekti (Web Audio API)
+    function playSpatialClick(freq = 540) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.35, ctx.currentTime + 0.07);
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.08);
+      } catch (e) {}
+    }
+
+    function updateSpatialView() {
+      const dist = parseFloat(distRange.value);
+      const yaw = parseFloat(yawRange.value);
+      const pitch = parseFloat(pitchRange.value);
+      const zOffset = (2.0 - dist) * 280;
+
+      rig.style.transform = `translateZ(${zOffset}px) rotateX(${pitch}deg) rotateY(${yaw}deg)`;
+
+      const status = (dist >= 1.6 && dist <= 2.5) ? 'Optimal' : (dist < 1.6 ? 'Juda yaqin' : 'Uzoq zona');
+      distPill.textContent = `Chuqurlik: ${dist.toFixed(1)}m (${status})`;
+      anglePill.textContent = `Burchak: ${yaw}° / ${pitch}°`;
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.vr-btn')) return;
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', () => dragging = false);
+
+    window.addEventListener('pointermove', (e) => {
+      gazeCursor.style.left = e.clientX + 'px';
+      gazeCursor.style.top = e.clientY + 'px';
+
+      const overInteractive = e.target.closest('.vr-btn, .dock-btn, input');
+      gazeCursor.classList.toggle('hovering', Boolean(overInteractive));
+
+      if (!dragging) return;
+      const nextYaw = Math.max(-35, Math.min(35, parseFloat(yawRange.value) + (e.clientX - startX) * 0.2));
+      const nextPitch = Math.max(-15, Math.min(15, parseFloat(pitchRange.value) - (e.clientY - startY) * 0.15));
+      yawRange.value = nextYaw.toFixed(0);
+      pitchRange.value = nextPitch.toFixed(0);
+      startX = e.clientX;
+      startY = e.clientY;
+      updateSpatialView();
+    });
+
+    [distRange, yawRange, pitchRange].forEach(sl => sl.addEventListener('input', updateSpatialView));
+
+    document.querySelectorAll('.vr-btn[data-title]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playSpatialClick(620);
+        document.querySelectorAll('.vr-btn[data-title]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('modTitle').textContent = btn.dataset.title;
+        document.getElementById('modDesc').textContent = btn.dataset.desc;
+        document.getElementById('statRisk').textContent = btn.dataset.risk;
+        document.getElementById('statLat').textContent = btn.dataset.latency;
+        document.getElementById('statNodes').textContent = btn.dataset.nodes;
+        triggerCmd(`Modul yuklandi: ${btn.dataset.title}`);
+      });
+    });
+
+    function triggerCmd(text) {
+      playSpatialClick(740);
+      const time = new Date().toLocaleTimeString('uz-UZ', { hour12: false });
+      document.getElementById('consoleFeed').innerHTML = `> [${time}] ${text}`;
+    }
+
+    function toggleGrid() {
+      playSpatialClick(480);
+      floorGrid.style.display = floorGrid.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function resetView() {
+      playSpatialClick(520);
+      distRange.value = 2.0;
+      yawRange.value = 0;
+      pitchRange.value = 0;
+      updateSpatialView();
+      triggerCmd('Fazoviy kamera markazga qaytarildi.');
+    }
+
+    updateSpatialView();
+  </script>
+</body>
+</html>
